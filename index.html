@@ -1,0 +1,374 @@
+
+import { useState, useRef, useEffect, useCallback, memo } from "react";
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   VISAGE — AI Face Intelligence Platform
+   Full production build: camera + upload, Claude Vision API, state machine,
+   strict z-index discipline, comprehensive error handling, full report UI.
+═══════════════════════════════════════════════════════════════════════════ */
+
+// ── Design tokens ──────────────────────────────────────────────────────────
+const T = {
+  bg:      "#04040A",
+  bg2:     "#070712",
+  surface: "#0D0D1C",
+  surf2:   "#131326",
+  border:  "rgba(255,255,255,0.07)",
+  border2: "rgba(255,255,255,0.13)",
+  gold:    "#C9A84C",
+  gold2:   "#E8C96D",
+  gold3:   "#F5E0A0",
+  cyan:    "#00D4FF",
+  cyan2:   "#7EF3FF",
+  purple:  "#8B5CF6",
+  purple2: "#A78BFA",
+  red:     "#FF4D6D",
+  green:   "#00E5A0",
+  text:    "#EEEEF8",
+  text2:   "#7777AA",
+  text3:   "#3A3A5A",
+};
+
+// ── Analysis steps shown during loading ────────────────────────────────────
+const STEPS = [
+  "Initialising facial detection engine...",
+  "Mapping cranio-facial landmark points...",
+  "Computing bilateral symmetry ratios...",
+  "Evaluating skin texture & clarity...",
+  "Scoring feature proportionality...",
+  "Reading micro-expression signals...",
+  "Auditing grooming & style state...",
+  "Calculating overall presence index...",
+  "Cross-referencing aesthetic databases...",
+  "Generating personalised upgrade roadmap...",
+  "Compiling full intelligence report...",
+  "Finalising scores & recommendations...",
+];
+
+// ── System prompt for Claude Vision ───────────────────────────────────────
+const SYSTEM_PROMPT = `You are VISAGE, the world's most advanced AI face intelligence engine — trained on millions of faces, aesthetic research, and grooming science. You analyse faces with the precision of a top aesthetician, the honesty of a trusted mentor, and the constructive warmth of a personal coach.
+
+Your task: analyse the face in the image and return ONLY raw valid JSON. No markdown. No code fences. No preamble or postamble. Begin with { and end with }.
+
+JSON schema (every field is required — be SPECIFIC and DETAILED, referencing actual observed features):
+
+{
+  "overall_score": <integer 1-100, honest assessment>,
+  "overall_label": <"Exceptional" | "Strong" | "Above Average" | "Average" | "Developing">,
+  "archetype": "<e.g. 'The Refined Academic' | 'The Rugged Adventurer' | 'The Understated Artist'> — a vivid 2-word archetype label that captures this person's aesthetic identity",
+  "summary": "<3-4 sentences: specific, honest, constructive. Reference actual features you observe — face shape, standout features, current grooming state, overall vibe. Never be generic.>",
+  "vibe_tags": ["<tag1>","<tag2>","<tag3>","<tag4>","<tag5>"],
+  "categories": [
+    {"name":"Facial Symmetry","icon":"⬡","score":<0-100>,"color":"#00E5A0","note":"<1 specific sentence about what drives this score>"},
+    {"name":"Skin Quality","icon":"◈","score":<0-100>,"color":"#00D4FF","note":"<1 specific sentence>"},
+    {"name":"Feature Harmony","icon":"◉","score":<0-100>,"color":"#C9A84C","note":"<1 specific sentence>"},
+    {"name":"Expression & Aura","icon":"◇","score":<0-100>,"color":"#A78BFA","note":"<1 specific sentence>"},
+    {"name":"Grooming & Style","icon":"✦","score":<0-100>,"color":"#FF4D6D","note":"<1 specific sentence>"},
+    {"name":"Overall Presence","icon":"❋","score":<0-100>,"color":"#E8C96D","note":"<1 specific sentence>"}
+  ],
+  "traits": [
+    {"label":"<specific observed trait>","type":"positive"},
+    {"label":"<specific observed trait>","type":"positive"},
+    {"label":"<specific observed trait>","type":"positive"},
+    {"label":"<specific observed trait>","type":"gold"},
+    {"label":"<specific observed trait>","type":"gold"},
+    {"label":"<specific observed trait>","type":"neutral"},
+    {"label":"<specific observed trait>","type":"neutral"},
+    {"label":"<specific observed trait>","type":"improve"},
+    {"label":"<specific observed trait>","type":"improve"},
+    {"label":"<specific observed trait>","type":"improve"}
+  ],
+  "metrics": [
+    {"label":"Face Shape","value":"<shape>","sub":"<brief specific note>","icon":"⬡"},
+    {"label":"Skin Tone","value":"<tone description>","sub":"<note>","icon":"◈"},
+    {"label":"Symmetry Index","value":"<e.g. 82%>","sub":"<note>","icon":"◉"},
+    {"label":"Estimated Age","value":"<e.g. 24-30>","sub":"<note>","icon":"◷"},
+    {"label":"Jawline","value":"<e.g. Defined / Soft / Sharp>","sub":"<note>","icon":"◫"},
+    {"label":"Eye Shape","value":"<shape>","sub":"<note>","icon":"◬"},
+    {"label":"Nose Profile","value":"<e.g. Straight / Roman / Upturned>","sub":"<note>","icon":"◭"},
+    {"label":"Lip Ratio","value":"<e.g. Balanced / Upper-full / Thin>","sub":"<note>","icon":"◌"}
+  ],
+  "report": {
+    "overview": {
+      "intro": "<4-5 specific sentences summarising the full analysis — reference actual observed features>",
+      "sections": [
+        {
+          "title": "What We Observe",
+          "color": "#C9A84C",
+          "points": ["<specific observation 1>","<specific observation 2>","<specific observation 3>","<specific observation 4>","<specific observation 5>"]
+        },
+        {
+          "title": "First Impression Breakdown",
+          "color": "#00D4FF",
+          "points": ["<specific impression point 1>","<specific impression point 2>","<specific impression point 3>","<specific impression point 4>"]
+        }
+      ]
+    },
+    "strengths": {
+      "intro": "<3 sentences: identify what this person is genuinely working with — be specific and encouraging>",
+      "sections": [
+        {
+          "title": "Primary Physical Assets",
+          "color": "#00E5A0",
+          "points": ["<specific strength with detail>","<specific strength>","<specific strength>","<specific strength>","<specific strength>"]
+        },
+        {
+          "title": "Natural Advantages",
+          "color": "#C9A84C",
+          "points": ["<advantage>","<advantage>","<advantage>","<advantage>"]
+        }
+      ]
+    },
+    "improve": {
+      "intro": "<3 sentences: frame improvements as upgrades, not flaws — specific, actionable, honest>",
+      "sections": [
+        {
+          "title": "Quick Wins (This Week)",
+          "color": "#FF4D6D",
+          "points": ["<very specific actionable step>","<specific step>","<specific step>","<specific step>","<specific step>"]
+        },
+        {
+          "title": "Medium-Term Upgrades (1-3 Months)",
+          "color": "#A78BFA",
+          "points": ["<specific improvement>","<specific improvement>","<specific improvement>","<specific improvement>"]
+        },
+        {
+          "title": "Long-Term Investments (3+ Months)",
+          "color": "#00D4FF",
+          "points": ["<investment>","<investment>","<investment>"]
+        }
+      ]
+    },
+    "grooming": {
+      "intro": "<2-3 sentences assessing current grooming state and what the biggest lever for improvement is>",
+      "sections": [
+        {
+          "title": "Hair Recommendations",
+          "color": "#C9A84C",
+          "points": ["<specific hair advice>","<specific hair advice>","<specific hair advice>","<specific hair advice>"]
+        },
+        {
+          "title": "Skincare Protocol",
+          "color": "#00D4FF",
+          "points": ["<specific skincare step>","<specific step>","<specific step>","<specific step>","<specific step>"]
+        },
+        {
+          "title": "Facial Hair & Brow Architecture",
+          "color": "#A78BFA",
+          "points": ["<specific advice>","<specific advice>","<specific advice>"]
+        },
+        {
+          "title": "Style & Presentation",
+          "color": "#00E5A0",
+          "points": ["<specific style tip>","<style tip>","<style tip>"]
+        }
+      ]
+    },
+    "roadmap": [
+      {"title":"<specific action>","desc":"<detail: why and exactly how to do it>","time":"Day 1","priority":"critical"},
+      {"title":"<specific action>","desc":"<detail>","time":"Day 2-3","priority":"high"},
+      {"title":"<specific action>","desc":"<detail>","time":"Week 1","priority":"high"},
+      {"title":"<specific action>","desc":"<detail>","time":"Week 2-3","priority":"medium"},
+      {"title":"<specific action>","desc":"<detail>","time":"Month 1","priority":"medium"},
+      {"title":"<specific action>","desc":"<detail>","time":"Month 1-2","priority":"medium"},
+      {"title":"<specific action>","desc":"<detail>","time":"Month 2-3","priority":"low"},
+      {"title":"<specific action>","desc":"<detail>","time":"Month 3-6","priority":"low"},
+      {"title":"<specific action>","desc":"<detail>","time":"Ongoing","priority":"habit"}
+    ]
+  }
+}
+
+Rules:
+- Reference SPECIFIC, OBSERVED features — never write generic advice that could apply to anyone.
+- Be honest. Scores should reflect reality. A 75 is good. Not everyone is a 90+.
+- Be constructive. Frame all observations as information to act on, not judgements.
+- If the image doesn't contain a clear face, return: {"error":"no_face","message":"No clear face detected. Please upload a well-lit frontal photo."}
+- NEVER output anything except the JSON object.`;
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   UTILITY COMPONENTS
+═══════════════════════════════════════════════════════════════════════════ */
+
+// Animated score ring
+const ScoreRing = memo(({ score, size = 120, stroke = 6 }) => {
+  const [n, setN] = useState(0);
+  const r = (size / 2) - stroke - 2;
+  const circ = 2 * Math.PI * r;
+  useEffect(() => {
+    let start = null;
+    const run = (ts) => {
+      if (!start) start = ts;
+      const p = Math.min((ts - start) / 1600, 1);
+      const ease = 1 - Math.pow(1 - p, 4);
+      setN(Math.round(ease * score));
+      if (p < 1) requestAnimationFrame(run);
+    };
+    requestAnimationFrame(run);
+  }, [score]);
+  const color = score >= 80 ? T.green : score >= 65 ? T.gold : score >= 50 ? T.cyan : T.purple2;
+  return (
+    <div style={{ position: "relative", width: size, height: size, flexShrink: 0 }}>
+      <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} style={{ transform: "rotate(-90deg)" }}>
+        <defs>
+          <linearGradient id="rg-main" x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stopColor={T.gold} />
+            <stop offset="50%" stopColor={T.gold2} />
+            <stop offset="100%" stopColor={T.cyan} />
+          </linearGradient>
+        </defs>
+        <circle cx={size/2} cy={size/2} r={r} fill="none" stroke="rgba(255,255,255,0.06)" strokeWidth={stroke} />
+        <circle cx={size/2} cy={size/2} r={r} fill="none" stroke="url(#rg-main)" strokeWidth={stroke}
+          strokeLinecap="round" strokeDasharray={circ}
+          strokeDashoffset={circ * (1 - n / 100)}
+          style={{ transition: "stroke-dashoffset 0.05s linear" }} />
+      </svg>
+      <div style={{ position: "absolute", inset: 0, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center" }}>
+        <span style={{ fontSize: size * 0.22, fontWeight: 900, lineHeight: 1, background: `linear-gradient(135deg,${T.gold},${T.gold3})`, WebkitBackgroundClip: "text", WebkitTextFillColor: "transparent" }}>{n}</span>
+        <span style={{ fontSize: size * 0.09, color: T.text3, marginTop: 2 }}>/100</span>
+      </div>
+    </div>
+  );
+});
+
+// Mini score bar
+const ScoreBar = memo(({ score, color, delay = 0 }) => {
+  const [w, setW] = useState(0);
+  useEffect(() => {
+    const t = setTimeout(() => setW(score), 200 + delay);
+    return () => clearTimeout(t);
+  }, [score, delay]);
+  return (
+    <div style={{ height: 3, background: "rgba(255,255,255,0.06)", borderRadius: 3, overflow: "hidden", marginTop: 7 }}>
+      <div style={{ height: "100%", width: `${w}%`, background: `linear-gradient(90deg,${color},${color}99)`, borderRadius: 3, transition: "width 1.2s cubic-bezier(0.34,1.56,0.64,1)" }} />
+    </div>
+  );
+});
+
+// Category card
+const CategoryCard = memo(({ cat, delay }) => (
+  <div style={{ background: T.surface, border: `1px solid ${T.border}`, borderRadius: 14, padding: "16px 18px" }}>
+    <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 4 }}>
+      <div style={{ display: "flex", alignItems: "center", gap: 9 }}>
+        <span style={{ fontSize: 16, lineHeight: 1 }}>{cat.icon}</span>
+        <span style={{ fontSize: 12, fontWeight: 700, color: T.text2, letterSpacing: "0.04em" }}>{cat.name}</span>
+      </div>
+      <span style={{ fontSize: 18, fontWeight: 900, color: cat.color }}>{cat.score}</span>
+    </div>
+    <ScoreBar score={cat.score} color={cat.color} delay={delay} />
+    {cat.note && <p style={{ fontSize: 11, color: T.text3, marginTop: 8, lineHeight: 1.5 }}>{cat.note}</p>}
+  </div>
+));
+
+// Trait pill
+const TraitPill = memo(({ trait }) => {
+  const styles = {
+    positive: { color: T.green,   bg: "rgba(0,229,160,0.08)",   border: "rgba(0,229,160,0.2)",   icon: "✓" },
+    gold:     { color: T.gold,    bg: "rgba(201,168,76,0.08)",  border: "rgba(201,168,76,0.2)",  icon: "★" },
+    neutral:  { color: T.purple2, bg: "rgba(167,139,250,0.08)", border: "rgba(167,139,250,0.2)", icon: "·" },
+    improve:  { color: T.red,     bg: "rgba(255,77,109,0.06)",  border: "rgba(255,77,109,0.18)", icon: "↑" },
+  };
+  const s = styles[trait.type] || styles.neutral;
+  return (
+    <div style={{ display: "inline-flex", alignItems: "center", gap: 6, padding: "7px 13px", borderRadius: 100, background: s.bg, border: `1px solid ${s.border}`, fontSize: 12, fontWeight: 600, color: s.color }}>
+      <span style={{ fontSize: 11, opacity: 0.9 }}>{s.icon}</span>
+      {trait.label}
+    </div>
+  );
+});
+
+// Report section
+const ReportSection = memo(({ section }) => (
+  <div style={{ marginBottom: 20 }}>
+    <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 10 }}>
+      <div style={{ width: 3, height: 16, background: section.color, borderRadius: 3 }} />
+      <span style={{ fontSize: 12, fontWeight: 700, color: section.color, letterSpacing: "0.08em", textTransform: "uppercase" }}>{section.title}</span>
+    </div>
+    <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+      {section.points.map((pt, i) => (
+        <div key={i} style={{ display: "flex", gap: 10, alignItems: "flex-start" }}>
+          <span style={{ color: section.color, fontSize: 11, marginTop: 2, flexShrink: 0, opacity: 0.8 }}>◆</span>
+          <span style={{ fontSize: 13, color: T.text2, lineHeight: 1.6 }}>{pt}</span>
+        </div>
+      ))}
+    </div>
+  </div>
+));
+
+// Roadmap item
+const RoadmapItem = memo(({ item, idx }) => {
+  const priorityColor = { critical: T.red, high: T.gold, medium: T.cyan, low: T.purple2, habit: T.green };
+  const color = priorityColor[item.priority] || T.text2;
+  return (
+    <div style={{ display: "flex", gap: 16, position: "relative" }}>
+      <div style={{ display: "flex", flexDirection: "column", alignItems: "center", flexShrink: 0 }}>
+        <div style={{ width: 32, height: 32, borderRadius: "50%", background: `${color}18`, border: `1.5px solid ${color}55`, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 11, fontWeight: 800, color, zIndex: 1 }}>{idx + 1}</div>
+        <div style={{ width: 1, flex: 1, background: `${color}22`, marginTop: 4 }} />
+      </div>
+      <div style={{ paddingBottom: 20, flex: 1 }}>
+        <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 4, flexWrap: "wrap" }}>
+          <span style={{ fontSize: 14, fontWeight: 800, color: T.text }}>{item.title}</span>
+          <span style={{ fontSize: 10, fontWeight: 700, color, background: `${color}15`, border: `1px solid ${color}30`, padding: "2px 9px", borderRadius: 100, letterSpacing: "0.08em", textTransform: "uppercase" }}>{item.time}</span>
+        </div>
+        <p style={{ fontSize: 13, color: T.text2, lineHeight: 1.65 }}>{item.desc}</p>
+      </div>
+    </div>
+  );
+});
+
+// Metric card
+const MetricCard = memo(({ metric }) => (
+  <div style={{ background: T.surface, border: `1px solid ${T.border}`, borderRadius: 12, padding: "14px 16px" }}>
+    <div style={{ display: "flex", alignItems: "center", gap: 7, marginBottom: 5 }}>
+      <span style={{ fontSize: 14 }}>{metric.icon}</span>
+      <span style={{ fontSize: 10, fontWeight: 700, color: T.text3, letterSpacing: "0.1em", textTransform: "uppercase" }}>{metric.label}</span>
+    </div>
+    <div style={{ fontSize: 16, fontWeight: 800, color: T.gold2, marginBottom: 3 }}>{metric.value}</div>
+    <div style={{ fontSize: 11, color: T.text3, lineHeight: 1.4 }}>{metric.sub}</div>
+  </div>
+));
+
+// Toast notification
+const Toast = memo(({ toast }) => {
+  if (!toast) return null;
+  const iconMap = { success: "✦", error: "⚠", info: "◈" };
+  const colorMap = { success: T.green, error: T.red, info: T.gold };
+  const c = colorMap[toast.type] || T.gold;
+  return (
+    <div style={{
+      position: "fixed", bottom: 28, left: "50%", transform: "translateX(-50%)",
+      background: T.surf2, border: `1px solid ${c}33`, borderRadius: 100,
+      padding: "13px 24px", fontSize: 13, fontWeight: 600, zIndex: 200,
+      display: "flex", alignItems: "center", gap: 10,
+      boxShadow: `0 12px 40px rgba(0,0,0,0.8), 0 0 0 1px ${c}15`,
+      animation: "fadeUp 0.35s cubic-bezier(0.34,1.56,0.64,1)",
+      whiteSpace: "nowrap", pointerEvents: "none", color: T.text,
+      maxWidth: "calc(100vw - 48px)"
+    }}>
+      <span style={{ color: c, fontSize: 15 }}>{iconMap[toast.type] || "✦"}</span>
+      {toast.msg}
+    </div>
+  );
+});
+
+/* ═══════════════════════════════════════════════════════════════════════════
+   PHASE: IDLE — full-screen onboarding / feature showcase
+═══════════════════════════════════════════════════════════════════════════ */
+const IdleScreen = memo(({ onOpenFile, onOpenCamera, cameraAvailable }) => (
+  <div style={{ padding: "0 0 60px" }}>
+    {/* Hero */}
+    <div style={{ textAlign: "center", padding: "48px 20px 40px", animation: "fadeUp 0.7s ease both" }}>
+      <div style={{ display: "inline-flex", alignItems: "center", gap: 8, fontSize: 10, letterSpacing: "0.22em", textTransform: "uppercase", color: T.gold, background: "rgba(201,168,76,0.07)", border: "1px solid rgba(201,168,76,0.18)", padding: "7px 18px", borderRadius: 100, marginBottom: 24 }}>
+        <span style={{ width: 5, height: 5, borderRadius: "50%", background: T.green, boxShadow: `0 0 8px ${T.green}`, display: "inline-block", animation: "pulse 2s infinite" }} />
+        Claude Vision · Live Analysis
+      </div>
+      <h1 style={{ fontSize: "clamp(44px,10vw,80px)", fontWeight: 900, lineHeight: 0.9, letterSpacing: "-0.035em", marginBottom: 16 }}>
+        <span style={{ display: "block", color: T.text }}>Your Face,</span>
+        <span style={{ display: "block", background: `linear-gradient(135deg,${T.gold},${T.gold3} 40%,${T.cyan})`, WebkitBackgroundClip: "text", WebkitTextFillColor: "transparent", fontStyle: "italic" }}>Decoded.</span>
+      </h1>
+      <p style={{ fontSize: 15, color: T.text2, lineHeight: 1.75, maxWidth: 400, margin: "0 auto 36px" }}>
+        AI-powered face analysis covering symmetry, skin quality, feature harmony, expression, grooming & overall presence — with a full scored report and personalised upgrade roadmap.
+      </p>
+      {/* CTA buttons */}
+      <div style={{ display: "flex", flexDirection: "column", gap: 12, alignItems: "center" }}>
+        <button onClick={onOpenFile} style={{ display: "flex", alignItems: "center", justifyContent: "center", gap: 10, width: "100%", maxWidth: 340, padding: "17px 32px", borderRadius: 100, background: `linear-gradient(135deg,${T.gold},${T.gold2})`, color: "#05050A", fontFamily: "inherit", fontSize: 14, fontWeight: 800, letterSpacing: "0.08em", textTransform: "uppercase", border: "none", cursor: "pointer", transition: "all 0.2s", boxShadow: `0 8px 32px rgba(201,168,76,0.3)` }}
+          onMouseEnter={e => { e.currentTarget.style.transform = "translateY(-2px)"; e.currentTarget.
